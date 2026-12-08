@@ -1179,23 +1179,6 @@ class TestNGS360Platform(unittest.TestCase):
         result = self.platform.get_project_by_id('nonexistent_id')
         self.assertIsNone(result)
 
-<<<<<<< HEAD
-    def test_workflow_methods(self):
-        '''
-        Test workflow-related methods (not supported in WES)
-        '''
-        project = {'project_id': 'test_project'}
-
-        # Test copy_workflows
-        result = self.platform.copy_workflows('ref_project', project)
-        self.assertEqual(result, [])
-
-        # Test get_workflows
-        result = self.platform.get_workflows(project)
-        self.assertEqual(result, [])
-
-=======
->>>>>>> main
     def test_file_methods_not_supported(self):
         '''
         Test file methods that are not supported in WES
