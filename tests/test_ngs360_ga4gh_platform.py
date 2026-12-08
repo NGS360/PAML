@@ -225,6 +225,114 @@ class TestNGS360Platform(unittest.TestCase):
         with self.assertLogs(level='WARNING'):
             self.assertFalse(self.platform.retire_auth_key())
 
+    @patch('requests.post')
+    @patch('requests.get')
+    def test_copy_workflow(self, mock_get, mock_post):
+        '''
+        Test copy_workflow copies the source workflow into the destination
+        project when no workflow with the same name exists there
+        '''
+        source_workflow = {'id': 'wf_src', 'name': 'Test Workflow'}
+        copied_workflow = {'id': 'wf_copy', 'name': 'Test Workflow'}
+
+        # GET source workflow, then GET destination workflows by name (none found)
+        mock_source_response = MagicMock()
+        mock_source_response.status_code = 200
+        mock_source_response.json.return_value = source_workflow
+        mock_dest_response = MagicMock()
+        mock_dest_response.status_code = 200
+        mock_dest_response.json.return_value = []
+        mock_get.side_effect = [mock_source_response, mock_dest_response]
+
+        # POST copy succeeds
+        mock_copy_response = MagicMock()
+        mock_copy_response.status_code = 201
+        mock_copy_response.json.return_value = copied_workflow
+        mock_post.return_value = mock_copy_response
+
+        result = self.platform.copy_workflow('wf_src', {'project_id': 'P-1234567'})
+
+        self.assertEqual(result, copied_workflow)
+        mock_get.assert_any_call(
+            'https://ngs360.example.com/api/v1/workflows/wf_src',
+            headers={'Authorization': 'Bearer test_token'},
+            timeout=30
+        )
+        mock_get.assert_any_call(
+            'https://ngs360.example.com/api/v1/projects/P-1234567/workflows',
+            params={'name': 'Test Workflow'},
+            headers={'Authorization': 'Bearer test_token'},
+            timeout=30
+        )
+        mock_post.assert_called_once_with(
+            'https://ngs360.example.com/api/v1/projects/P-1234567/workflows/copy',
+            json={'source_workflow_id': 'wf_src'},
+            headers={'Authorization': 'Bearer test_token'},
+            timeout=30
+        )
+
+    @patch('requests.post')
+    @patch('requests.get')
+    def test_copy_workflow_already_in_destination(self, mock_get, mock_post):
+        '''
+        Test copy_workflow returns the existing workflow with the same name in
+        the destination project instead of copying it again
+        '''
+        existing_workflow = {'id': 'wf_existing', 'name': 'Test Workflow'}
+
+        mock_source_response = MagicMock()
+        mock_source_response.status_code = 200
+        mock_source_response.json.return_value = {'id': 'wf_src', 'name': 'Test Workflow'}
+        mock_dest_response = MagicMock()
+        mock_dest_response.status_code = 200
+        mock_dest_response.json.return_value = [existing_workflow]
+        mock_get.side_effect = [mock_source_response, mock_dest_response]
+
+        result = self.platform.copy_workflow('wf_src', {'project_id': 'P-1234567'})
+
+        self.assertEqual(result, existing_workflow)
+        mock_post.assert_not_called()
+
+    @patch('requests.post')
+    @patch('requests.get')
+    def test_copy_workflow_source_not_found(self, mock_get, mock_post):
+        '''
+        Test copy_workflow returns None when the source workflow cannot be fetched
+        '''
+        mock_response = MagicMock()
+        mock_response.status_code = 404
+        mock_response.json.return_value = {'error': 'Not found'}
+        mock_get.return_value = mock_response
+
+        result = self.platform.copy_workflow('wf_missing', {'project_id': 'P-1234567'})
+
+        self.assertIsNone(result)
+        mock_get.assert_called_once()
+        mock_post.assert_not_called()
+
+    @patch('requests.post')
+    @patch('requests.get')
+    def test_copy_workflow_copy_failure(self, mock_get, mock_post):
+        '''
+        Test copy_workflow returns None when the copy request is rejected
+        '''
+        mock_source_response = MagicMock()
+        mock_source_response.status_code = 200
+        mock_source_response.json.return_value = {'id': 'wf_src', 'name': 'Test Workflow'}
+        mock_dest_response = MagicMock()
+        mock_dest_response.status_code = 200
+        mock_dest_response.json.return_value = []
+        mock_get.side_effect = [mock_source_response, mock_dest_response]
+
+        mock_copy_response = MagicMock()
+        mock_copy_response.status_code = 500
+        mock_post.return_value = mock_copy_response
+
+        result = self.platform.copy_workflow('wf_src', {'project_id': 'P-1234567'})
+
+        self.assertIsNone(result)
+        mock_post.assert_called_once()
+
     @patch('requests.request')
     def test_submit_task(self, mock_request):
         '''
@@ -962,6 +1070,47 @@ class TestNGS360Platform(unittest.TestCase):
         # Verify result
         self.assertIsNone(result)
 
+    @patch('requests.post')
+    @patch('builtins.open')
+    def test_upload_file_default_dest_folder(self, mock_open, mock_post):
+        '''
+        upload_file with no dest_folder uploads to the project root instead of
+        raising AttributeError (regression test)
+        '''
+        mock_open.return_value.__enter__.return_value = MagicMock()
+
+        mock_response = MagicMock()
+        mock_response.status_code = 201
+        mock_response.json.return_value = {'id': 'test_file_id'}
+        mock_post.return_value = mock_response
+
+        project = {'project_id': 'test_project_id'}
+        result = self.platform.upload_file('test_file.txt', project)
+
+        self.assertEqual(result, 'ngs360://test_file_id')
+        mock_post.assert_called_once()
+        _, kwargs = mock_post.call_args
+        self.assertIsNone(kwargs['data']['relative_path'])
+
+    @patch('requests.post')
+    @patch('builtins.open')
+    def test_upload_file_strips_leading_slash(self, mock_open, mock_post):
+        '''
+        A leading slash on dest_folder is removed before upload
+        '''
+        mock_open.return_value.__enter__.return_value = MagicMock()
+
+        mock_response = MagicMock()
+        mock_response.status_code = 201
+        mock_response.json.return_value = {'id': 'test_file_id'}
+        mock_post.return_value = mock_response
+
+        project = {'project_id': 'test_project_id'}
+        self.platform.upload_file('test_file.txt', project, dest_folder='/data/run1')
+
+        _, kwargs = mock_post.call_args
+        self.assertEqual(kwargs['data']['relative_path'], 'data/run1')
+
     @patch('requests.get')
     def test_download_file_url(self, mock_get):
         '''
@@ -1030,6 +1179,7 @@ class TestNGS360Platform(unittest.TestCase):
         result = self.platform.get_project_by_id('nonexistent_id')
         self.assertIsNone(result)
 
+<<<<<<< HEAD
     def test_workflow_methods(self):
         '''
         Test workflow-related methods (not supported in WES)
@@ -1044,6 +1194,8 @@ class TestNGS360Platform(unittest.TestCase):
         result = self.platform.get_workflows(project)
         self.assertEqual(result, [])
 
+=======
+>>>>>>> main
     def test_file_methods_not_supported(self):
         '''
         Test file methods that are not supported in WES
