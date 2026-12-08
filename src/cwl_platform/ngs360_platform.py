@@ -417,7 +417,7 @@ class NGS360Platform(Platform):
         # as the reference workflow, copy the workflow into the project.
         response = requests.post(
             f"{api}/projects/{project_id}/workflows/copy",
-            params={"src_workflow_id": src_workflow},
+            json={"source_workflow_id": str(src_workflow)},
             headers=headers, timeout=30
         )
         if response.status_code != 201:
