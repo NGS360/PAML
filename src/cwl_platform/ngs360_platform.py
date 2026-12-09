@@ -690,23 +690,9 @@ class NGS360Platform(Platform):
                 workflow_engine_parameters[setting] = execution_settings[setting]
 
         # Prepare the request data
-        workflow_url = workflow
+        workflow_url = workflow['id']
         workflow_type = "CWL"  # Default to CWL
         workflow_type_version = "v1.0"  # Default to v1.0
-
-        # Check if workflow is a file path or URL
-        if os.path.exists(workflow):
-            # For WES, we need to upload the workflow file
-            workflow_type = "CWL"  # Assuming CWL, adjust as needed
-            with open(workflow, "rb") as f:
-                workflow_content = f.read()
-
-            files = {
-                "workflow_attachment": (os.path.basename(workflow), workflow_content)
-            }
-            workflow_url = os.path.basename(workflow)
-        else:
-            files = None
 
         # Prepare the request data
         data = {
