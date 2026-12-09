@@ -690,7 +690,7 @@ class NGS360Platform(Platform):
                 workflow_engine_parameters[setting] = execution_settings[setting]
 
         # Prepare the request data
-        workflow_url = workflow['id']
+        workflow_url = workflow
         workflow_type = "CWL"  # Default to CWL
         workflow_type_version = "v1.0"  # Default to v1.0
 
@@ -715,7 +715,7 @@ class NGS360Platform(Platform):
         self.logger.debug("workflow_params is %d bytes",
                           len(data["workflow_params"]))
         try:
-            response = self._make_request("POST", "runs", data=data, files=files)
+            response = self._make_request("POST", "runs", data=data)
             run_id = response.get("run_id")
 
             if not run_id:
