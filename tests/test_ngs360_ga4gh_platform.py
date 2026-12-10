@@ -726,7 +726,10 @@ class TestNGS360Platform(unittest.TestCase):
             headers={'Authorization': 'Bearer test_token'},
             data=None,
             files=None,
-            params={"filters": '{"tags": {"ProjectId": "test_project", "TaskName": "Task 2"}}'},
+            params={
+                "filters": '{"tags": {"ProjectId": "test_project", "TaskName": "Task 2"}}',
+                "page_size": 100,
+            },
             timeout=120
         )
 
