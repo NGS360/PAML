@@ -364,65 +364,41 @@ class NGS360Platform(Platform):
     # Task/Workflow methods
     def copy_workflow(self, src_workflow, destination_project):
         """
-        Copy a workflow from one project to another, if a workflow with the same name
-        does not already exist in the destination project.
+        Copy a workflow into the destination project, with all of its versions.
+
+        The API decides the outcome. If the project already has a copy of this
+        source under the same name, that copy is returned. If the name is free, the
+        source is copied. Any other workflow with that name is rejected.
 
         :param src_workflow: The workflow to copy
         :param destination_project: The project to copy the workflow to
-        :return: The workflow that was copied or exists in the destination project
+        :return: The id of the project's latest version of the workflow. submit_task
+            must be given this id. None if the copy failed.
         """
-        # TODO: Use _make_request
         api = f"{self.ngs360_endpoint}/api/v1"
         headers = self._auth_headers()
         project_id = destination_project.get("project_id")
 
-        # Look up the name of the workflow
-        def get_workflow_by_id(workflow_id) -> dict | None:
-            response = requests.get(
-                f"{api}/workflows/{workflow_id}",
-                headers=headers, timeout=30
-            )
-            if response.status_code != 200:
-                return None
-            workflow = response.json()
-            return workflow
-
-        workflow = get_workflow_by_id(src_workflow)
-        if not workflow:
-            return None
-        wf_name = workflow['name']
-
-        # Get the existing (if any) workflow in the destination project
-        # with the same name as the reference workflow
-        def get_project_workflows(project_id, wf_name) -> dict | None:
-            response = requests.get(
-                f"{api}/projects/{project_id}/workflows",
-                params={"name": wf_name},
-                headers=headers, timeout=30
-            )
-            if response.status_code != 200:
-                return None
-            workflow = response.json()
-            return workflow
-
-        project_workflows = get_project_workflows(
-            project_id,
-            wf_name
-        )
-        if project_workflows:
-            # Return the first and only one
-            return project_workflows[0]
-
-        # If there is no workflow in the project with the same name
-        # as the reference workflow, copy the workflow into the project.
         response = requests.post(
             f"{api}/projects/{project_id}/workflows/copy",
             json={"source_workflow_id": str(src_workflow)},
             headers=headers, timeout=30
         )
-        if response.status_code != 201:
+        if response.status_code not in (200, 201):
+            self.logger.error(
+                "Failed to copy workflow %s into project %s: HTTP %s",
+                src_workflow, project_id, response.status_code,
+            )
             return None
-        return response.json()
+        return self._latest_version_id(response.json())
+
+    @staticmethod
+    def _latest_version_id(workflow: dict) -> str | None:
+        """ The id of the highest-numbered version of a workflow, or None if it has none """
+        versions = workflow.get("versions") or []
+        if not versions:
+            return None
+        return str(max(versions, key=lambda v: v["version"])["id"])
 
     def copy_workflows(self, reference_project, destination_project):
         """
@@ -690,7 +666,6 @@ class NGS360Platform(Platform):
                 workflow_engine_parameters[setting] = execution_settings[setting]
 
         # Prepare the request data
-        workflow_url = workflow
         workflow_type = "CWL"  # Default to CWL
         workflow_type_version = "v1.0"  # Default to v1.0
 
@@ -699,7 +674,7 @@ class NGS360Platform(Platform):
             "workflow_params": json.dumps(parameters),
             "workflow_type": workflow_type,
             "workflow_type_version": workflow_type_version,
-            "workflow_url": workflow_url,
+            "workflow_url": str(workflow),
             "tags": json.dumps({
                 "ProjectId": project["project_id"],
                 "TaskName": name,
