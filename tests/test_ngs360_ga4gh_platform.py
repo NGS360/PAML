@@ -136,28 +136,44 @@ class TestNGS360Platform(unittest.TestCase):
 
 
     @staticmethod
-    def _workflow_with_versions(workflow_id, version_ids):
+    def _workflow_with_versions(workflow_id, version_ids, name='Test Workflow'):
         return {
             'id': workflow_id,
-            'name': 'Test Workflow',
+            'name': name,
             'versions': [{'id': vid, 'version': n + 1} for n, vid in enumerate(version_ids)],
         }
 
+    @staticmethod
+    def _response(status_code, payload=None):
+        response = MagicMock()
+        response.status_code = status_code
+        response.json.return_value = payload
+        response.text = str(payload)
+        return response
+
     @patch('requests.post')
-    def test_copy_workflow_returns_latest_version_id(self, mock_post):
+    @patch('requests.get')
+    def test_copy_workflow_copies_when_the_name_is_free(self, mock_get, mock_post):
         '''
-        copy_workflow posts the copy and returns the id of the latest version,
-        which is the id submit_task must be given
+        With no workflow of the source's name in the project, the source is copied and
+        the copy's latest version id is returned
         '''
-        mock_response = MagicMock()
-        mock_response.status_code = 201
-        mock_response.json.return_value = self._workflow_with_versions(
-            'wf_copy', ['v_1', 'v_2', 'v_3'])
-        mock_post.return_value = mock_response
+        mock_get.side_effect = [
+            self._response(200, {'id': 'wf_src', 'name': 'Test Workflow'}),
+            self._response(200, []),
+        ]
+        mock_post.return_value = self._response(
+            201, self._workflow_with_versions('wf_copy', ['v_1', 'v_2', 'v_3']))
 
         result = self.platform.copy_workflow('wf_src', {'project_id': 'P-1234567'})
 
         self.assertEqual(result, 'v_3')
+        mock_get.assert_any_call(
+            'https://ngs360.example.com/api/v1/projects/P-1234567/workflows',
+            params={'name': 'Test Workflow'},
+            headers={'Authorization': 'Bearer test_token'},
+            timeout=30
+        )
         mock_post.assert_called_once_with(
             'https://ngs360.example.com/api/v1/projects/P-1234567/workflows/copy',
             json={'source_workflow_id': 'wf_src'},
@@ -166,44 +182,64 @@ class TestNGS360Platform(unittest.TestCase):
         )
 
     @patch('requests.post')
-    def test_copy_workflow_returns_existing_copy_latest_version_id(self, mock_post):
+    @patch('requests.get')
+    def test_copy_workflow_uses_the_project_workflow_with_the_same_name(self, mock_get, mock_post):
         '''
-        When the API returns the project's existing copy (200), its latest version is used
+        A workflow of the same name already in the project is used, whatever its
+        source. Nothing is copied, and its latest version id is returned
         '''
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = self._workflow_with_versions(
-            'wf_existing', ['v_1', 'v_2'])
-        mock_post.return_value = mock_response
+        mock_get.side_effect = [
+            self._response(200, {'id': 'wf_src', 'name': 'Test Workflow'}),
+            self._response(200, [self._workflow_with_versions('wf_existing', ['v_1', 'v_2'])]),
+        ]
 
         result = self.platform.copy_workflow('wf_src', {'project_id': 'P-1234567'})
 
         self.assertEqual(result, 'v_2')
+        mock_post.assert_not_called()
 
     @patch('requests.post')
-    def test_copy_workflow_copy_failure(self, mock_post):
+    @patch('requests.get')
+    def test_copy_workflow_source_not_found(self, mock_get, mock_post):
         '''
-        copy_workflow returns None when the API rejects the copy (for example, a 409
-        for a same-named workflow that is not a copy of the source)
+        copy_workflow returns None when the source workflow cannot be fetched
         '''
-        mock_response = MagicMock()
-        mock_response.status_code = 409
-        mock_response.text = '{"detail": "name taken"}'
-        mock_post.return_value = mock_response
+        mock_get.return_value = self._response(404, {'error': 'Not found'})
+
+        result = self.platform.copy_workflow('wf_missing', {'project_id': 'P-1234567'})
+
+        self.assertIsNone(result)
+        mock_post.assert_not_called()
+
+    @patch('requests.post')
+    @patch('requests.get')
+    def test_copy_workflow_copy_failure(self, mock_get, mock_post):
+        '''
+        copy_workflow returns None when the copy is rejected (for example, a 409 because
+        a same-named workflow appeared after the lookup)
+        '''
+        mock_get.side_effect = [
+            self._response(200, {'id': 'wf_src', 'name': 'Test Workflow'}),
+            self._response(200, []),
+        ]
+        mock_post.return_value = self._response(409, {'detail': 'name taken'})
 
         result = self.platform.copy_workflow('wf_src', {'project_id': 'P-1234567'})
 
         self.assertIsNone(result)
 
     @patch('requests.post')
-    def test_copy_workflow_without_versions_returns_none(self, mock_post):
+    @patch('requests.get')
+    def test_copy_workflow_without_versions_returns_none(self, mock_get, mock_post):
         '''
         copy_workflow returns None when the copied workflow has no versions to submit
         '''
-        mock_response = MagicMock()
-        mock_response.status_code = 201
-        mock_response.json.return_value = self._workflow_with_versions('wf_copy', [])
-        mock_post.return_value = mock_response
+        mock_get.side_effect = [
+            self._response(200, {'id': 'wf_src', 'name': 'Test Workflow'}),
+            self._response(200, []),
+        ]
+        mock_post.return_value = self._response(
+            201, self._workflow_with_versions('wf_copy', []))
 
         result = self.platform.copy_workflow('wf_src', {'project_id': 'P-1234567'})
 

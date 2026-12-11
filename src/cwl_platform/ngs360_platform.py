@@ -364,21 +364,44 @@ class NGS360Platform(Platform):
     # Task/Workflow methods
     def copy_workflow(self, src_workflow, destination_project):
         """
-        Copy a workflow into the destination project, with all of its versions.
+        Return the id of the destination project's latest version of a workflow.
 
-        The API decides the outcome. If the project already has a copy of this
-        source under the same name, that copy is returned. If the name is free, the
-        source is copied. Any other workflow with that name is rejected.
+        If the project already has a workflow with the source's name, that workflow
+        is used, whatever its source. Otherwise the source is copied into the project,
+        with all of its versions.
 
         :param src_workflow: The workflow to copy
         :param destination_project: The project to copy the workflow to
         :return: The id of the project's latest version of the workflow. submit_task
-            must be given this id. None if the copy failed.
+            must be given this id. None if the workflow could not be found or copied.
         """
         api = f"{self.ngs360_endpoint}/api/v1"
         headers = self._auth_headers()
         project_id = destination_project.get("project_id")
 
+        # Look up the name of the requested workflow
+        source_response = requests.get(
+            f"{api}/workflows/{src_workflow}",
+            headers=headers, timeout=30
+        )
+        if source_response.status_code != 200:
+            self.logger.error(
+                "Failed to fetch workflow %s: HTTP %s",
+                src_workflow, source_response.status_code,
+            )
+            return None
+        name = source_response.json()['name']
+
+        # Use the project's workflow with this name, if it has one
+        existing_response = requests.get(
+            f"{api}/projects/{project_id}/workflows",
+            params={"name": name},
+            headers=headers, timeout=30
+        )
+        if existing_response.status_code == 200 and existing_response.json():
+            return self._latest_version_id(existing_response.json()[0])
+
+        # Otherwise copy the source workflow into the project
         response = requests.post(
             f"{api}/projects/{project_id}/workflows/copy",
             json={"source_workflow_id": str(src_workflow)},
