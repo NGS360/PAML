@@ -10,6 +10,7 @@ import json
 import logging
 from urllib.parse import urljoin
 import requests
+import tempfile
 
 from .base_platform import Platform
 
@@ -706,12 +707,7 @@ class NGS360Platform(Platform):
                 workflow_engine_parameters
             ),
         }
-        # AWS Omics rejects inputs larger than 50,000 bytes (see issue #81), so
-        # record the payload size to make that diagnosable from the logs. No
-        # threshold is enforced here because this client talks to any WES
-        # backend, not only Omics-backed ones.
-        self.logger.debug("workflow_params is %d bytes",
-                          len(data["workflow_params"]))
+
         try:
             response = self._make_request("POST", "runs", data=data)
             run_id = response.get("run_id")
