@@ -10,7 +10,6 @@ import json
 import logging
 from urllib.parse import urljoin
 import requests
-import tempfile
 
 from .base_platform import Platform
 
