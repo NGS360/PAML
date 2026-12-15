@@ -273,7 +273,8 @@ class NGS360Platform(Platform):
         """
         Get a file id by its full path name
 
-        Note: WES API doesn't have a direct concept of files, so this returns the path
+        Note: WES API doesn't have a direct concept of files, so no lookup is made.
+        The file_path argument is returned unchanged.
         """
         return file_path
 
@@ -294,7 +295,8 @@ class NGS360Platform(Platform):
         """
         Get a folder id by its full path name
 
-        Note: WES API doesn't have a direct concept of folders, so this returns None
+        Note: WES API doesn't have a direct concept of folders, so no lookup is made.
+        The folder_path argument is returned unchanged.
         """
         return folder_path
 
@@ -543,7 +545,8 @@ class NGS360Platform(Platform):
         Return a list of output fields of the task
 
         :param task: WESTask object
-        :return: Dictionary of output fields
+        :return: List of output field names. Returns None if the task is invalid,
+            and an empty list if the output lookup fails.
         """
         if not task or not hasattr(task, "run_id"):
             return None
@@ -642,6 +645,10 @@ class NGS360Platform(Platform):
 
         :param project: The project to search
         :param task_name: The name of the process to search for (if None return all tasks)
+        :param workflow: Workflow URL to filter on (if None, do not filter by workflow)
+        :param inputs_to_compare: Inputs to compare to ensure task equivalency
+        :param tasks: Accepted for interface compatibility with other platforms.
+            Ignored by this platform; tasks are always queried from the WES API.
         :return: List of tasks
         """
         try:
