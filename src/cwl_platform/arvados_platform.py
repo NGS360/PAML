@@ -67,6 +67,17 @@ def _normalize_location(location):
     ]
     return urlunsplit(parts._replace(query=urlencode(query)))
 
+class ArvadosSubmitError(Exception):
+    '''
+    Raised when arvados-cwl-runner cannot submit a workflow.
+
+    :ivar output: Runner output (stdout and stderr) if the runner ran and failed,
+        or the error text if the runner could not be started.
+    '''
+    def __init__(self, message, output=''):
+        super().__init__(message)
+        self.output = output
+
 class ArvadosTask():
     '''
     Arvados Task class to encapsulate task functionality to mimick SevenBridges task class
@@ -1094,9 +1105,9 @@ class ArvadosPlatform(Platform):
         for output_id in output_to_export:
             output_file = cwl_output[output_id]
             targetpath = output_file['location']
-            # TODO: Before copying files, we should check if the file exists and is the same.
-            # Can we check for md5 hash?
-            # This method is replaced by stage_output_files
+            # NOTE: This copies with overwrite=True. It does not check whether
+            # targetpath already exists or has the same content, so an existing
+            # file is replaced. This method is replaced by stage_output_files
             outputs_collection.copy(targetpath, target_path=targetpath,
                     source_collection=source_collection, overwrite=True)
 
@@ -1119,7 +1130,9 @@ class ArvadosPlatform(Platform):
             --enable-preemptible or --disable-preemptible, and priority
             (default 500, clamped to 500 if outside 0-1000). Other keys are
             ignored.
-        :return: Task object or None
+        :return: Task object
+        :raises ArvadosSubmitError: If arvados-cwl-runner cannot be run or exits
+            with an error. The exception's output attribute carries the runner output.
         '''
         with tempfile.NamedTemporaryFile() as parameter_file:
             with open(parameter_file.name, mode='w', encoding="utf-8") as fout:
@@ -1155,11 +1168,21 @@ class ArvadosPlatform(Platform):
                 container_request_uuid = list(filter(None, runner_log.split("\n")))[-1]
                 return ArvadosTask({'name': name, 'uuid': container_request_uuid}, None)
             except subprocess.CalledProcessError as err:
+                output = err.output
+                if isinstance(output, bytes):
+                    output = output.decode("UTF-8", errors="replace")
+                output = output or ''
                 self.logger.error("ERROR LOG: %s", str(err))
-                self.logger.error("ERROR LOG: %s", err.output)
+                self.logger.error("ERROR LOG: %s", output)
+                raise ArvadosSubmitError(
+                    f"arvados-cwl-runner exited with status {err.returncode} "
+                    f"while submitting '{name}'",
+                    output=output) from err
             except IOError as err:
                 self.logger.error("ERROR LOG: %s", str(err))
-        return None
+                raise ArvadosSubmitError(
+                    f"Could not run arvados-cwl-runner to submit '{name}': {err}",
+                    output=str(err)) from err
 
     ### Project methods
     def create_project(self, project_name, project_description, **kwargs):
