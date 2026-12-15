@@ -1148,7 +1148,8 @@ class TestNGS360Platform(unittest.TestCase):
         '''
         Test export_file method (not supported in WES)
         '''
-        self.assertIsNone(self.platform.export_file('file_id', 'bucket', 'prefix'))
+        with self.assertRaises(NotImplementedError):
+            self.platform.export_file('file_id', 'bucket', 'prefix')
 
     @patch('requests.get')
     def test_get_project_by_id(self, mock_get):
@@ -1202,10 +1203,12 @@ class TestNGS360Platform(unittest.TestCase):
         self.assertEqual(result, 'test/folder')
 
         # Test rename_file
-        self.assertIsNone(self.platform.rename_file('file_id', 'new_name.txt'))
+        with self.assertRaises(NotImplementedError):
+            self.platform.rename_file('file_id', 'new_name.txt')
 
         # Test roll_file
-        self.assertIsNone(self.platform.roll_file(project, 'file_name.txt'))
+        with self.assertRaises(NotImplementedError):
+            self.platform.roll_file(project, 'file_name.txt')
 
     def test_task_methods_edge_cases(self):
         '''
@@ -1269,7 +1272,8 @@ class TestNGS360Platform(unittest.TestCase):
         project = {'project_id': 'test_project'}
 
         # Test add_user_to_project
-        self.assertIsNone(self.platform.add_user_to_project('user_id', project, 'READ'))
+        with self.assertRaises(NotImplementedError):
+            self.platform.add_user_to_project('user_id', project, 'READ')
 
         # Test get_user
         self.assertIsNone(self.platform.get_user('user_id'))
