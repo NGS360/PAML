@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [v0.7.0](https://github.com/NGS360/PAML/releases/tag/v0.7.0) - 2026-12-15
+
+### Changed
+
+- fix(ngs360): raise when get_tasks_by_name cannot reach the WES API (#197) (#222)
+- fix(arvados): report completed container with no exit code as Failed (#219) (#221)
+- fix(arvados): raise on submit_task failure and document stage_task_output overwrite (#202) (#220)
+- Add python 3.13 to tests (#218)
+- test: add regression tests for #176 and #26 (#217)
+- docs: make platform docstrings match implementations (#201) (#216)
+- [PAML] fix(ngs360): Paginate get_tasks_by_name run listing (#170)
+- chore(deps): Bump the python-minor-patch group with 2 updates (#214)
+- Merge pull request #213 from NGS360/dependabot/github_actions/astral-sh/setup-uv-10.4.2
+- Merge pull request #215 from NGS360/bugfix/ngs360_submit_task
+- Merge pull request #212 from NGS360/ngs360_copy_workflow
+- Merge pull request #211 from NGS360/dependabot/uv/smart-open-10.0.1
+- Merge pull request #210 from NGS360/dependabot/uv/python-minor-patch-911821bf3f
+- Merge pull request #208 from NGS360/dependabot/github_actions/astral-sh/setup-uv-10.4.0
+- Merge pull request #189 from NGS360/dependabot/github_actions/astral-sh/setup-uv-10.3.3
+- Merge pull request #204 from NGS360/dependabot/uv/python-minor-patch-6f8ff0bf91
+- Merge pull request #205 from NGS360/dependabot/uv/smart-open-9.0.4
+- Merge pull request #195 from NGS360/fix/detect-platform-env-logging
+- Merge pull request #193 from NGS360/fix/ngs360-upload-file-default-folder
+- Merge pull request #188 from NGS360/dependabot/uv/python-minor-patch-ba1f8271b3
+- Merge pull request #190 from NGS360/fix/remove_live_logging
+- Merge pull request #187 from NGS360/dependabot/uv/pyasn1-0.6.5
+- Merge pull request #184 from NGS360/dependabot/uv/certifi-2026.10.19
+- Merge pull request #171 from NGS360/feature/arvados-reuse-ignore-presigned-signature
+- Merge pull request #181 from NGS360/bugfix/revert_167
+- Merge pull request #179 from NGS360/bugfix/test_get_tasks_by_name_with_new_task_added
+- Merge pull request #175 from NGS360/ngs360_rbac
+- Merge pull request #173 from NGS360/dependabot/uv/python-minor-patch-8ce5fb449c
+- Merge pull request #168 from NGS360/dependabot/github_actions/astral-sh/setup-uv-10.1.0
+- Merge pull request #172 from NGS360/dependabot/uv/urllib3-2.8.0
+
 ### Fixed
 
 - `NGS360Platform.get_tasks_by_name` now paginates the WES `GET /runs` listing,
