@@ -649,7 +649,12 @@ class NGS360Platform(Platform):
         :param inputs_to_compare: Inputs to compare to ensure task equivalency
         :param tasks: Accepted for interface compatibility with other platforms.
             Ignored by this platform; tasks are always queried from the WES API.
-        :return: List of tasks
+        :return: List of tasks. An empty list means the WES API returned no matching runs.
+        :raises requests.RequestException: If the WES API cannot be reached or returns
+            an error. This is raised rather than returned as an empty list, so a caller
+            cannot mistake an outage for "no matching tasks" and resubmit a job.
+        :raises ValueError: If the WES API response cannot be parsed. KeyError and
+            TypeError are raised for the same reason.
         """
         try:
             # The ** syntax in Python is called dictionary unpacking.
@@ -690,10 +695,10 @@ class NGS360Platform(Platform):
 
         except requests.RequestException as e:
             self.logger.error("Failed to get tasks: %s", e)
-            return []
+            raise
         except (ValueError, KeyError, TypeError) as e:
             self.logger.error("Invalid response format for tasks: %s", e)
-            return []
+            raise
 
     def stage_task_output(self, task, project, output_to_export, output_directory_name):
         """
