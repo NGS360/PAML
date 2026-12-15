@@ -212,23 +212,21 @@ class NGS360Platform(Platform):
         """
         Copy a single file from one project to another.
 
-        Note: GA4GH WES/NGS360 API doesn't support direct file copy operations.
+        Not supported: the GA4GH WES/NGS360 API has no direct file copy operation.
 
-        :param file: The file to copy
-        :param destination_project: The destination project to copy the file to
-        :param file_path: Optional destination folder path in the destination project
-        :return: The file path (unchanged) since WES doesn't manage files directly
+        :raises NotImplementedError: Always. A silent return would look like a copy.
         """
-        self.logger.warning("WES API doesn't support direct file copy operations")
-        return file
+        raise NotImplementedError("WES API doesn't support direct file copy operations")
 
     def copy_folder(self, source_project, source_folder, destination_project):
         """
         Copy source folder to destination project
 
-        Note: WES API doesn't have a direct concept of folders, so this is a no-op
+        Not supported: the WES API has no concept of folders.
+
+        :raises NotImplementedError: Always. A silent return would look like a copy.
         """
-        self.logger.warning("WES API doesn't support folder operations directly")
+        raise NotImplementedError("WES API doesn't support folder operations")
 
     def download_file(self, file, dest_folder):
         """
@@ -262,12 +260,14 @@ class NGS360Platform(Platform):
         """
         Use platform specific functionality to copy a file from a platform to an S3 bucket.
 
+        Not supported: the WES API has no direct S3 export.
+
         :param file: File to export
         :param bucket_name: S3 bucket name
         :param prefix: Destination S3 folder to export file to, path/to/folder
-        :return: s3 file path or None
+        :raises NotImplementedError: Always.
         """
-        self.logger.warning("WES API doesn't support direct S3 export")
+        raise NotImplementedError("WES API doesn't support direct S3 export")
 
     def get_file_id(self, project, file_path):
         """
@@ -304,25 +304,31 @@ class NGS360Platform(Platform):
         """
         Rename a file to new_filename.
 
-        Note: WES API doesn't have a direct concept of files, so this is a no-op
+        Not supported: the WES API has no direct concept of files.
+
+        :raises NotImplementedError: Always.
         """
-        self.logger.warning("WES API doesn't support file operations")
+        raise NotImplementedError("WES API doesn't support file operations")
 
     def roll_file(self, project, file_name):
         """
         Roll (find and rename) a file in a project.
 
-        Note: WES API doesn't have a direct concept of files, so this is a no-op
+        Not supported: the WES API has no direct concept of files.
+
+        :raises NotImplementedError: Always.
         """
-        self.logger.warning("WES API doesn't support file operations")
+        raise NotImplementedError("WES API doesn't support file operations")
 
     def stage_output_files(self, project, output_files):
         """
         Stage output files to a project
 
-        Note: WES API doesn't have a direct concept of files, so this is a no-op
+        Not supported: the WES API has no direct concept of files.
+
+        :raises NotImplementedError: Always.
         """
-        self.logger.warning("WES API doesn't support file staging operations")
+        raise NotImplementedError("WES API doesn't support file staging operations")
 
     def upload_file(
         self,
@@ -701,9 +707,11 @@ class NGS360Platform(Platform):
 
         Prepare/Copy output files of a task for export.
 
-        Note: WES API doesn't have a direct concept of files, so this is a no-op
+        Not supported: the WES API has no direct concept of files.
+
+        :raises NotImplementedError: Always.
         """
-        self.logger.warning("WES API doesn't support file staging operations")
+        raise NotImplementedError("WES API doesn't support file staging operations")
 
     def submit_task(self, name, project, workflow, parameters, execution_settings=None):
         """
@@ -909,9 +917,11 @@ class NGS360Platform(Platform):
         """
         Add a user to a project on the platform
 
-        Note: WES API doesn't have a concept of projects, so this is a no-op
+        Not supported: the WES API has no user management.
+
+        :raises NotImplementedError: Always.
         """
-        self.logger.warning("WES API doesn't support user management")
+        raise NotImplementedError("WES API doesn't support user management")
 
     def get_user(self, user):
         """
