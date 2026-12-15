@@ -30,7 +30,7 @@ class Platform(ABC):
     def download_file(self, file, dest_folder):
         """
         Download a file to a local directory
-        :param fileid: File to download
+        :param file: File to download
         :param dest_folder: Destination folder to download file to
         :return: Name of local file downloaded or None
         """
