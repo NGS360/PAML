@@ -75,11 +75,6 @@ class NGS360Platform(Platform):
         "CANCELING": "Cancelled",
     }
 
-    # Maximum page size accepted by the WES ListRuns endpoint. The service
-    # defaults page_size to 10 and caps it at 100, so request the max to keep
-    # the number of round-trips down while paginating.
-    MAX_PAGE_SIZE = 100
-
     def __init__(self, name):
         """
         Initialize WES Platform
@@ -273,7 +268,8 @@ class NGS360Platform(Platform):
         """
         Get a file id by its full path name
 
-        Note: WES API doesn't have a direct concept of files, so this returns the path
+        Note: WES API doesn't have a direct concept of files, so no lookup is made.
+        The file_path argument is returned unchanged.
         """
         return file_path
 
@@ -294,7 +290,8 @@ class NGS360Platform(Platform):
         """
         Get a folder id by its full path name
 
-        Note: WES API doesn't have a direct concept of folders, so this returns None
+        Note: WES API doesn't have a direct concept of folders, so no lookup is made.
+        The folder_path argument is returned unchanged.
         """
         return folder_path
 
@@ -543,7 +540,8 @@ class NGS360Platform(Platform):
         Return a list of output fields of the task
 
         :param task: WESTask object
-        :return: Dictionary of output fields
+        :return: List of output field names. Returns None if the task is invalid,
+            and an empty list if the output lookup fails.
         """
         if not task or not hasattr(task, "run_id"):
             return None
@@ -595,45 +593,6 @@ class NGS360Platform(Platform):
                 return False
         return True
 
-    def _iter_runs(self, params):
-        """
-        Yield every run matching the given query params, following the WES
-        ListRuns pagination cursor.
-
-        The WES ListRuns endpoint (GET /runs) defaults page_size to 10 and
-        returns a next_page_token; without paging, callers silently receive at
-        most the newest 10 runs. This helper requests the maximum page_size and
-        follows next_page_token until the service returns an empty token ("")
-        or omits it, so callers always see the complete result set.
-
-        :param params: Query parameters for the request (e.g. {"filters": ...}).
-            The page_size and page_token keys are managed internally and will
-            overwrite any values supplied by the caller.
-        :return: Generator of run dictionaries.
-        """
-        # Copy so we don't mutate the caller's dict, then force the max page size.
-        base_params = dict(params)
-        base_params["page_size"] = self.MAX_PAGE_SIZE
-        base_params.pop("page_token", None)
-
-        page_token = None
-        while True:
-            # Build a fresh dict per request so we never mutate shared state and
-            # each request carries exactly its own page_token.
-            request_params = dict(base_params)
-            if page_token:
-                request_params["page_token"] = page_token
-
-            response = self._make_request("GET", "runs", params=request_params)
-
-            yield from response.get("runs", [])
-
-            # The service returns "" (falsy) for next_page_token when the
-            # listing is exhausted; it may also omit the key entirely.
-            page_token = response.get("next_page_token")
-            if not page_token:
-                break
-
     def get_tasks_by_name(
         self, project, task_name=None, workflow=None, inputs_to_compare=None, tasks=None
     ):
@@ -642,6 +601,10 @@ class NGS360Platform(Platform):
 
         :param project: The project to search
         :param task_name: The name of the process to search for (if None return all tasks)
+        :param workflow: Workflow URL to filter on (if None, do not filter by workflow)
+        :param inputs_to_compare: Inputs to compare to ensure task equivalency
+        :param tasks: Accepted for interface compatibility with other platforms.
+            Ignored by this platform; tasks are always queried from the WES API.
         :return: List of tasks
         """
         try:
@@ -661,8 +624,9 @@ class NGS360Platform(Platform):
                 "filters": json.dumps(filters)
             }
 
+            response = self._make_request("GET", "runs", params=params)
             matching_tasks = []
-            for run in self._iter_runs(params):
+            for run in response.get("runs", []):
                 task = WESTask(
                     run_id=run.get("run_id"),
                     name=run.get("name", ""),
