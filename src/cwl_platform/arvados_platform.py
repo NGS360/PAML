@@ -776,9 +776,13 @@ class ArvadosPlatform(Platform):
             if task.container_request['state'] == "Committed":
                 return 'Running' # task is complete but outputs not yet available
             if task.container_request['state'] == "Final":
-                if task.container['exit_code'] == 0:
+                exit_code = task.container['exit_code']
+                if exit_code is None:
+                    # No exit code recorded, so success cannot be confirmed.
+                    return 'Failed'
+                if exit_code == 0:
                     return 'Complete'
-                if task.container['exit_code'] > 0:
+                if exit_code > 0:
                     return 'Failed'
 
         if task.container['state'] == 'Cancelled':
